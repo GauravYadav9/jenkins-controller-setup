@@ -13,7 +13,7 @@ This setup is intended for single-node Docker-based Jenkins environments and is 
 - Shared pipeline library ([jenkins-pipeline-library](https://github.com/GauravYadav9/jenkins-pipeline-library)) auto-registered
 - Email notifications (Mailer + Email-Ext) with SMTP configuration
 - Pipeline credentials (Qase API token, email distribution lists)
-- Docker-in-Docker (DinD) support for container-based agents
+- Host Docker socket passthrough for container-based agents
 
 ## Quick Start
 
@@ -34,8 +34,8 @@ Edit the `.env` file and fill in all values:
 - **`JENKINS_URL`**: Use your machine's network IP (e.g., `http://192.168.1.100:8086/`), not `localhost` — ensures email links are usable
 - **`SMTP_PASSWORD`**: For Gmail, generate an [App Password](https://support.google.com/accounts/answer/185833) — standard login passwords won't work
 - **`LIB_GIT_URL`**: Git URL of your shared pipeline library repository
-- **`RECIPIENT_EMAILS`**: Production email distribution list (for `main` branch notifications)
-- **`DEV_RECIPIENT_EMAILS`**: Development email list (for feature branch notifications)
+- **`RECIPIENT_EMAILS`**: Production notification recipients
+- **`DEV_RECIPIENT_EMAILS`**: Development notification recipients
 
 ### 3. Build and Run
 
@@ -47,7 +47,7 @@ This builds the `jenkins-controller:latest` image and starts the container.
 
 ### 4. Access Jenkins
 
-- **URL**: `http://<YOUR_IP>:8087/`
+- **URL**: `http://<YOUR_IP>:8086/`
 - **Username**: The `ADMIN_USER` from your `.env` file
 - **Password**: The `ADMIN_PASS` from your `.env` file
 
@@ -65,7 +65,7 @@ docker compose down -v
 
 | File | Purpose |
 |---|---|
-| `docker-compose.yml` | Service orchestrator — defines the `jenkins` service, maps ports (8087:8080), mounts volumes, and injects all `.env` variables |
+| `docker-compose.yml` | Service orchestrator — defines the `jenkins` service, maps ports (8086:8080), mounts volumes, and injects all `.env` variables |
 | `Dockerfile` | Builds the `jenkins-controller:latest` image from a pinned Jenkins LTS version — installs Docker CLI, pre-installs plugins from `plugins.txt`, copies `casc.yaml` into the image |
 | `casc.yaml` | JCasC configuration — declaratively defines security, admin user, Git tool, credentials, shared library reference, and email-ext settings |
 | `plugins.txt` | Locked plugin versions for reproducible builds — includes Pipeline, Docker, Git, JUnit, HTML Publisher, Email-Ext, JCasC, Blue Ocean |
@@ -77,10 +77,10 @@ docker compose down -v
 
 The `docker-compose.yml` defines:
 
-- **Port mapping**: `8087:8080` (Jenkins UI), `50011:50000` (agent communication)
+- **Port mapping**: `8086:8080` (Jenkins UI), `50011:50000` (agent communication)
 - **JVM tuning**: G1GC with 1g-3g heap, 200ms max GC pause
 - **Volume**: `jenkins_home_v3` for persistent Jenkins data
-- **DinD**: Docker socket mounted for container-based agent execution
+- **Docker socket passthrough**: Host Docker daemon accessed through the mounted Docker socket
 - **Plugin sync**: `PLUGINS_FORCE_UPGRADE=true` ensures `plugins.txt` versions override stale volume plugins
 
 ## JCasC Configuration
@@ -93,7 +93,7 @@ The `casc.yaml` configures:
 - **Credentials**: Qase API token, production and development email distribution lists — all injected from `.env`
 - **Git Tool**: Default Git installation registered
 
-All values are parameterized via `${VARIABLE:-default}` syntax — no hardcoded secrets.
+Configuration values are environment-driven. Required settings must be supplied explicitly; the default administrator password is insecure and must be changed before deployment.
 
 ## Dependency Management
 
